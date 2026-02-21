@@ -148,7 +148,7 @@
                     <Label Grid.Column="0" Text="In:" FontSize="12" VerticalOptions="Center" />
                     <Label Grid.Column="1" Text="{Binding InPointDisplay}" FontSize="12"
                            VerticalOptions="Center" MinimumWidthRequest="60" />
-                    <Label Grid.Column="2" Text="{Binding OutPointDisplay}" FontSize="12"
+                    <Label Grid.Column="2" FontSize="12"
                            VerticalOptions="Center"
                            HorizontalOptions="End">
                         <Label.FormattedText>
