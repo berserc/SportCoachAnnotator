@@ -1,0 +1,277 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:toolkit="http://schemas.microsoft.com/dotnet/2022/maui/toolkit"
+             xmlns:skia="clr-namespace:SkiaSharp.Views.Maui.Controls;assembly=SkiaSharp.Views.Maui.Controls"
+             xmlns:vm="clr-namespace:SportCoachAnnotator.ViewModels"
+             xmlns:models="clr-namespace:SportCoachAnnotator.Models"
+             x:Class="SportCoachAnnotator.Views.MainPage"
+             x:DataType="vm:MainViewModel"
+             Title="Sport Coach Annotator">
+
+    <!-- Resources must be declared before use in compiled bindings -->
+    <ContentPage.Resources>
+        <toolkit:InvertedBoolConverter x:Key="InvertBoolConverter" />
+    </ContentPage.Resources>
+
+    <!-- Toolbar -->
+    <ContentPage.ToolbarItems>
+        <ToolbarItem Text="Draw"
+                     Command="{Binding ToggleDrawModeCommand}"
+                     Order="Primary" Priority="0" />
+        <ToolbarItem Text="Undo"
+                     Command="{Binding UndoCommand}"
+                     Order="Primary" Priority="1" />
+        <ToolbarItem Text="Redo"
+                     Command="{Binding RedoCommand}"
+                     Order="Primary" Priority="2" />
+        <ToolbarItem Text="Save"
+                     Command="{Binding SaveProjectCommand}"
+                     Order="Secondary" Priority="3" />
+        <ToolbarItem Text="Load"
+                     Command="{Binding LoadProjectCommand}"
+                     Order="Secondary" Priority="4" />
+    </ContentPage.ToolbarItems>
+
+    <!-- Root layout: video+canvas on top, controls below -->
+    <Grid RowDefinitions="*, Auto"
+          RowSpacing="0">
+
+        <!-- ── VIDEO + OVERLAY CANVAS ───────────────────────────────────── -->
+        <Grid Grid.Row="0"
+              BackgroundColor="Black">
+
+            <!-- MediaElement: video playback -->
+            <toolkit:MediaElement
+                x:Name="VideoPlayer"
+                ShouldAutoPlay="False"
+                ShouldShowPlaybackControls="False"
+                Aspect="AspectFit"
+                HorizontalOptions="Fill"
+                VerticalOptions="Fill"
+                PositionChanged="OnVideoPositionChanged"
+                MediaOpened="OnVideoMediaOpened"
+                StateChanged="OnVideoStateChanged" />
+
+            <!-- SkiaSharp canvas: drawing overlay (same cell = absolute stack) -->
+            <skia:SKCanvasView
+                x:Name="DrawingCanvas"
+                EnableTouchEvents="True"
+                PaintSurface="OnDrawingCanvasPaintSurface"
+                Touch="OnDrawingCanvasTouch"
+                HorizontalOptions="Fill"
+                VerticalOptions="Fill"
+                BackgroundColor="Transparent"
+                InputTransparent="{Binding IsDrawMode, Converter={StaticResource InvertBoolConverter}}" />
+
+            <!-- "Draw mode" badge -->
+            <Border BackgroundColor="#88000000"
+                    HorizontalOptions="Start"
+                    VerticalOptions="Start"
+                    Padding="6,3"
+                    Margin="8"
+                    StrokeShape="RoundRectangle 4"
+                    IsVisible="{Binding IsDrawMode}">
+                <Label Text="✏ DRAW MODE"
+                       TextColor="White"
+                       FontSize="12"
+                       FontAttributes="Bold" />
+            </Border>
+        </Grid>
+
+        <!-- ── CONTROLS PANEL ───────────────────────────────────────────── -->
+        <ScrollView Grid.Row="1"
+                    MaximumHeightRequest="380">
+            <VerticalStackLayout Padding="8" Spacing="6">
+
+                <!-- Playback bar -->
+                <Grid ColumnDefinitions="Auto, *, Auto" ColumnSpacing="8">
+                    <Button Grid.Column="0"
+                            x:Name="PlayPauseButton"
+                            Text="▶"
+                            Command="{Binding TogglePlayPauseCommand}"
+                            WidthRequest="44"
+                            HeightRequest="44"
+                            Padding="0"
+                            FontSize="18" />
+
+                    <Slider Grid.Column="1"
+                            x:Name="TimelineSlider"
+                            Minimum="0"
+                            Maximum="1"
+                            Value="{Binding SliderValue, Mode=OneWay}"
+                            DragCompleted="OnTimelineSliderDragCompleted"
+                            VerticalOptions="Center" />
+
+                    <Label Grid.Column="2"
+                           Text="{Binding TimeDisplay}"
+                           FontSize="12"
+                           VerticalOptions="Center"
+                           MinimumWidthRequest="90" />
+                </Grid>
+
+                <!-- Load video + Export row -->
+                <Grid ColumnDefinitions="*, *" ColumnSpacing="6">
+                    <Button Grid.Column="0"
+                            Text="📂 Load Video"
+                            Command="{Binding LoadVideoCommand}"
+                            FontSize="13" />
+                    <Button Grid.Column="1"
+                            Text="🚀 Export"
+                            Command="{Binding ExportCommand}"
+                            IsEnabled="{Binding IsNotBusy}"
+                            FontSize="13" />
+                </Grid>
+
+                <!-- ── Segments ─────────────────────────────────────────── -->
+                <Label Text="SEGMENTS"
+                       FontAttributes="Bold"
+                       FontSize="11"
+                       TextColor="{StaticResource Primary}" />
+
+                <Grid ColumnDefinitions="*, *, *" ColumnSpacing="6">
+                    <Button Grid.Column="0"
+                            Text="[ Set In"
+                            Command="{Binding SetInCommand}"
+                            FontSize="12" />
+                    <Button Grid.Column="1"
+                            Text="Set Out ]"
+                            Command="{Binding SetOutCommand}"
+                            FontSize="12" />
+                    <Button Grid.Column="2"
+                            Text="+ Add"
+                            Command="{Binding AddSegmentCommand}"
+                            FontSize="12" />
+                </Grid>
+
+                <Grid ColumnDefinitions="Auto,Auto,*" ColumnSpacing="6">
+                    <Label Grid.Column="0" Text="In:" FontSize="12" VerticalOptions="Center" />
+                    <Label Grid.Column="1" Text="{Binding InPointDisplay}" FontSize="12"
+                           VerticalOptions="Center" MinimumWidthRequest="60" />
+                    <Label Grid.Column="2" Text="{Binding OutPointDisplay}" FontSize="12"
+                           VerticalOptions="Center"
+                           HorizontalOptions="End">
+                        <Label.FormattedText>
+                            <FormattedString>
+                                <Span Text="Out: " />
+                                <Span Text="{Binding OutPointDisplay}" />
+                            </FormattedString>
+                        </Label.FormattedText>
+                    </Label>
+                </Grid>
+
+                <!-- Segments list -->
+                <CollectionView ItemsSource="{Binding Segments}"
+                                HeightRequest="80"
+                                SelectionMode="None">
+                    <CollectionView.ItemTemplate>
+                        <DataTemplate x:DataType="models:Segment">
+                            <Grid ColumnDefinitions="*, Auto" Padding="0,2">
+                                <Label Grid.Column="0"
+                                       Text="{Binding .}"
+                                       FontSize="12"
+                                       VerticalOptions="Center" />
+                                <Button Grid.Column="1"
+                                        Text="✕"
+                                        FontSize="11"
+                                        WidthRequest="36"
+                                        HeightRequest="36"
+                                        Padding="0"
+                                        CommandParameter="{Binding .}"
+                                        Command="{Binding Source={RelativeSource AncestorType={x:Type vm:MainViewModel}}, Path=DeleteSegmentCommand}" />
+                            </Grid>
+                        </DataTemplate>
+                    </CollectionView.ItemTemplate>
+                </CollectionView>
+
+                <!-- ── Voiceovers ───────────────────────────────────────── -->
+                <Label Text="VOICEOVERS"
+                       FontAttributes="Bold"
+                       FontSize="11"
+                       TextColor="{StaticResource Primary}" />
+
+                <Grid ColumnDefinitions="*, *" ColumnSpacing="6">
+                    <Button Grid.Column="0"
+                            Text="⏺ Record"
+                            Command="{Binding StartRecordingCommand}"
+                            FontSize="12" />
+                    <Button Grid.Column="1"
+                            Text="⏹ Stop"
+                            Command="{Binding StopRecordingCommand}"
+                            FontSize="12" />
+                </Grid>
+
+                <!-- Voiceovers list -->
+                <CollectionView ItemsSource="{Binding Voiceovers}"
+                                HeightRequest="70"
+                                SelectionMode="None">
+                    <CollectionView.ItemTemplate>
+                        <DataTemplate x:DataType="models:VoiceoverEntry">
+                            <Grid ColumnDefinitions="*, Auto" Padding="0,2">
+                                <Label Grid.Column="0"
+                                       Text="{Binding .}"
+                                       FontSize="12"
+                                       VerticalOptions="Center" />
+                                <Button Grid.Column="1"
+                                        Text="✕"
+                                        FontSize="11"
+                                        WidthRequest="36"
+                                        HeightRequest="36"
+                                        Padding="0"
+                                        CommandParameter="{Binding .}"
+                                        Command="{Binding Source={RelativeSource AncestorType={x:Type vm:MainViewModel}}, Path=DeleteVoiceoverCommand}" />
+                            </Grid>
+                        </DataTemplate>
+                    </CollectionView.ItemTemplate>
+                </CollectionView>
+
+                <!-- ── Stroke colour strip ──────────────────────────────── -->
+                <Label Text="STROKE COLOUR &amp; SIZE"
+                       FontAttributes="Bold"
+                       FontSize="11"
+                       TextColor="{StaticResource Primary}" />
+
+                <Grid ColumnDefinitions="Auto,*,Auto,*" ColumnSpacing="8" RowDefinitions="Auto,Auto,Auto,Auto">
+                    <Label Grid.Row="0" Grid.Column="0" Text="R" VerticalOptions="Center" FontSize="12" />
+                    <Slider Grid.Row="0" Grid.Column="1" Minimum="0" Maximum="1"
+                            Value="{Binding StrokeR}" />
+                    <Label Grid.Row="1" Grid.Column="0" Text="G" VerticalOptions="Center" FontSize="12" />
+                    <Slider Grid.Row="1" Grid.Column="1" Minimum="0" Maximum="1"
+                            Value="{Binding StrokeG}" />
+                    <Label Grid.Row="2" Grid.Column="0" Text="B" VerticalOptions="Center" FontSize="12" />
+                    <Slider Grid.Row="2" Grid.Column="1" Minimum="0" Maximum="1"
+                            Value="{Binding StrokeB}" />
+                    <Label Grid.Row="3" Grid.Column="0" Text="Size" VerticalOptions="Center" FontSize="12" />
+                    <Slider Grid.Row="3" Grid.Column="1" Minimum="1" Maximum="20"
+                            Value="{Binding StrokeThickness}" />
+                    <!-- Colour preview swatch (live colour set from code-behind) -->
+                    <BoxView Grid.Row="0" Grid.Column="2" Grid.RowSpan="4"
+                             x:Name="ColourSwatch"
+                             WidthRequest="40" HeightRequest="40"
+                             CornerRadius="20"
+                             Color="Red"
+                             HorizontalOptions="Center"
+                             VerticalOptions="Center" />
+                </Grid>
+
+                <!-- ── Status bar ───────────────────────────────────────── -->
+                <Border StrokeShape="RoundRectangle 4"
+                        BackgroundColor="{AppThemeBinding Light={StaticResource Gray100}, Dark={StaticResource Gray600}}"
+                        Padding="8,4">
+                    <Label Text="{Binding StatusText}"
+                           FontSize="12"
+                           MaxLines="2"
+                           LineBreakMode="WordWrap" />
+                </Border>
+
+                <!-- Export progress indicator -->
+                <ActivityIndicator IsRunning="{Binding IsExporting}"
+                                   IsVisible="{Binding IsExporting}"
+                                   HorizontalOptions="Center" />
+
+            </VerticalStackLayout>
+        </ScrollView>
+
+    </Grid>
+
+</ContentPage>
