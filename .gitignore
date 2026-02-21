@@ -1,0 +1,47 @@
+## .NET MAUI / .NET Build Artifacts
+
+# Build output
+bin/
+obj/
+.vs/
+*.user
+*.suo
+
+# NuGet
+*.nupkg
+*.nuspec
+packages/
+project.lock.json
+project.fragment.lock.json
+artifacts/
+
+# IDE
+.idea/
+*.DotSettings.user
+.vscode/
+
+# macOS
+.DS_Store
+
+# Android
+*.apk
+*.aab
+*.keystore
+
+# iOS
+*.ipa
+*.xcarchive
+
+# Windows
+*.msix
+*.msixbundle
+*.appxbundle
+
+# Test results
+TestResults/
+coverage/
+*.trx
+*.coverage
+
+# Temp export files
+export_*/
